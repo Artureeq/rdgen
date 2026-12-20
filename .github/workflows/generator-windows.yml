@@ -305,6 +305,35 @@ jobs:
           Expand-Archive -Path windows-x64-release.zip -DestinationPath windows-x64-release
 
           mv -Force windows-x64-release/* "$flutterBin/cache/artifacts/engine/windows-x64-release/"
+          
+      - name: Install flutter
+        uses: subosito/flutter-action@v2.12.0
+        with:
+          channel: "stable"
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+
+      - name: Diagnose Flutter installation
+        shell: pwsh
+        run: |
+          Write-Host "=== FLUTTER_ROOT ==="
+          Write-Host $env:FLUTTER_ROOT
+
+          Write-Host "=== PATH ==="
+          Write-Host $env:PATH
+
+          Write-Host "=== FLUTTER COMMAND ==="
+          Get-Command flutter -ErrorAction SilentlyContinue
+
+          Write-Host "=== FLUTTER ROOT CONTENTS ==="
+          Get-ChildItem "C:\hostedtoolcache\windows\flutter" -ErrorAction SilentlyContinue
+
+          Write-Host "=== EXPECTED BIN DIRECTORY ==="
+          Get-ChildItem "$env:FLUTTER_ROOT\bin" -ErrorAction SilentlyContinue
+
+          Write-Host "=== SEARCH FLUTTER.BAT ==="
+          Get-ChildItem "C:\hostedtoolcache\windows" -Filter flutter.bat -Recurse -ErrorAction SilentlyContinue |
+            Select-Object -ExpandProperty FullName
+
 
       - name: Patch flutter
         shell: bash
