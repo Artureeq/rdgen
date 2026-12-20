@@ -274,10 +274,20 @@ jobs:
             Invoke-WebRequest -Uri https://raw.githubusercontent.com/bryangerlach/rdgen/refs/heads/master/.github/patches/removeSetupServerTip.diff -OutFile removeSetupServerTip.diff
             git apply removeSetupServerTip.diff
 
+
       - name: Install LLVM and Clang
         uses: KyleMayes/install-llvm-action@v1
         with:
           version: ${{ env.LLVM_VERSION }}
+
+      # flutter-action requires unzip to extract the Windows Flutter SDK.
+      - name: Install unzip
+        shell: pwsh
+        run: |
+          choco install unzip -y --no-progress
+          if ($LASTEXITCODE -ne 0) {
+            throw "Failed to install unzip"
+          }
 
       - name: Install flutter
         uses: subosito/flutter-action@v2.12.0
@@ -285,18 +295,10 @@ jobs:
           channel: "stable"
           flutter-version: ${{ env.FLUTTER_VERSION }}
 
+      # Replace Flutter engine with RustDesk custom Flutter engine.
       - name: Replace engine with rustdesk custom flutter engine
         shell: pwsh
         run: |
-          $flutterBin = "$env:FLUTTER_ROOT\bin"
-
-          if (!(Test-Path "$flutterBin\flutter.bat")) {
-            throw "Flutter not found: $flutterBin"
-          }
-
-          Add-Content $env:GITHUB_PATH $flutterBin
-          $env:PATH = "$flutterBin;$env:PATH"
-
           flutter doctor -v
           flutter precache --windows
 
@@ -304,43 +306,17 @@ jobs:
 
           Expand-Archive -Path windows-x64-release.zip -DestinationPath windows-x64-release
 
-          mv -Force windows-x64-release/* "$flutterBin/cache/artifacts/engine/windows-x64-release/"
-          
-      - name: Install flutter
-        uses: subosito/flutter-action@v2.12.0
-        with:
-          channel: "stable"
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-
-      - name: Diagnose Flutter installation
-        shell: pwsh
-        run: |
-          Write-Host "=== FLUTTER_ROOT ==="
-          Write-Host $env:FLUTTER_ROOT
-
-          Write-Host "=== PATH ==="
-          Write-Host $env:PATH
-
-          Write-Host "=== FLUTTER COMMAND ==="
-          Get-Command flutter -ErrorAction SilentlyContinue
-
-          Write-Host "=== FLUTTER ROOT CONTENTS ==="
-          Get-ChildItem "C:\hostedtoolcache\windows\flutter" -ErrorAction SilentlyContinue
-
-          Write-Host "=== EXPECTED BIN DIRECTORY ==="
-          Get-ChildItem "$env:FLUTTER_ROOT\bin" -ErrorAction SilentlyContinue
-
-          Write-Host "=== SEARCH FLUTTER.BAT ==="
-          Get-ChildItem "C:\hostedtoolcache\windows" -Filter flutter.bat -Recurse -ErrorAction SilentlyContinue |
-            Select-Object -ExpandProperty FullName
-
+          mv -Force windows-x64-release/* C:/hostedtoolcache/windows/flutter/stable-${{ env.FLUTTER_VERSION }}-x64/bin/cache/artifacts/engine/windows-x64-release/
 
       - name: Patch flutter
         shell: bash
         run: |
           cp .github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff $(dirname $(dirname $(which flutter)))
           cd $(dirname $(dirname $(which flutter)))
-          [[ "3.24.5" == ${{env.FLUTTER_VERSION}} ]] && git apply flutter_3.24.4_dropdown_menu_enableFilter.diff
+          if [[ "3.24.5" == ${{env.FLUTTER_VERSION}} ]]; then
+            git apply flutter_3.24.4_dropdown_menu_enableFilter.diff
+          fi
+
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@v1
